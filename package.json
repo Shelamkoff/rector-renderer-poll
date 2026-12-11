@@ -1,0 +1,40 @@
+{
+  "name": "@shelamkoff/rector-renderer-poll",
+  "version": "2.0.1",
+  "type": "module",
+  "license": "MIT",
+  "files": [
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_LICENSES.txt"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Shelamkoff/rector-renderer-poll.git"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "description": "Rector poll read-only renderer",
+  "exports": {
+    ".": {
+      "types": "./src/renderer/renderers/poll/index.d.ts",
+      "import": "./src/renderer/renderers/poll/index.js"
+    },
+    "./styles.css": "./src/styles/renderers/poll.css",
+    "./types": {
+      "types": "./src/renderer/pollTypes.d.ts"
+    }
+  },
+  "dependencies": {
+    "@shelamkoff/rector-model": "2.0.1"
+  }
+}
