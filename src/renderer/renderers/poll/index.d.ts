@@ -4,6 +4,6 @@
  * @param {string} classPrefix
  * @param {Record<string, any>} locale
  * @param {import('../../pollTypes.js').PollRendererConfig} [config]
- * @returns {import('../../runtimeTypes.js').BlockRendererDefinition<import('../../../shared/blockDataTypes.js').PollBlock>}
+ * @returns {import('@shelamkoff/rector-model/renderer/runtimeTypes.js').BlockRendererDefinition<import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollBlock>}
  */
 export function createPollRenderer(classPrefix: string, locale: Record<string, any>, config?: import("../../pollTypes.js").PollRendererConfig): import("@shelamkoff/rector-model/renderer/runtimeTypes.js").BlockRendererDefinition<import("@shelamkoff/rector-model/shared/blockDataTypes.js").PollBlock>;

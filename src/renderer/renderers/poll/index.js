@@ -21,7 +21,7 @@ const styles = registerBundledRendererStyle(new URL('./styles.css?no-inline', im
  * @param {string} classPrefix
  * @param {Record<string, any>} locale
  * @param {import('../../pollTypes.js').PollRendererConfig} [config]
- * @returns {import('../../runtimeTypes.js').BlockRendererDefinition<import('../../../shared/blockDataTypes.js').PollBlock>}
+ * @returns {import('@shelamkoff/rector-model/renderer/runtimeTypes.js').BlockRendererDefinition<import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollBlock>}
  */
 export function createPollRenderer(classPrefix, locale, config = {}) {
   config = snapshotPollRendererConfig(config) ?? {}
@@ -31,8 +31,8 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
   /** @param {string} suffix */
   const classes = suffix => classPrefix === 'editor' ? `${p}${suffix}` : `${p}${suffix} editor-poll${suffix}`
   /** @type {WeakMap<HTMLElement, {
-   *   data: import('../../../shared/blockDataTypes.js').PollData,
-   *   results: import('../../../shared/blockDataTypes.js').PollResults,
+   *   data: import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollData,
+   *   results: import('@shelamkoff/rector-model/shared/blockDataTypes.js').PollResults,
    *   selected: Set<string>,
    *   selectionPending: boolean,
    *   hasVoted: boolean,
@@ -47,7 +47,7 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
    *   pendingControlDisposers: Array<() => void> | null,
    *   controller: AbortController | null,
    *   unsubscribe: (() => void) | null,
-   *   parseInline: import('../../runtimeTypes.js').InlineParser,
+   *   parseInline: import('@shelamkoff/rector-model/renderer/runtimeTypes.js').InlineParser,
    *   ownerDocument: Document,
    * }>} */
   const states = new WeakMap()
@@ -59,8 +59,8 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
   /** @param {string} key @param {string} fallback */
   const t = (key, fallback) => localeText(locale, `renderer.poll.${key}`, fallback)
 
-  /** @param {HTMLElement} wrapper @param {any} state @param {unknown} input @param {'load' | 'vote' | 'subscription'} origin @param {boolean} [project] */
-  function accept(wrapper, state, input, origin, project = true) {
+  /** @param {HTMLElement} wrapper @param {any} state @param {unknown} input @param {'load' | 'vote' | 'subscription'} origin @param {boolean} [project] @param {string[]} [retrySelection] */
+  function accept(wrapper, state, input, origin, project = true, retrySelection) {
     const previous = state.results
     const connection = state.controller
     const version = state.connectionVersion
@@ -74,7 +74,7 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
       accepted = shouldAcceptPollRevision(next.revision, previous.revision, config.compareRevisions)
     } catch (error) {
       // Only a current result can report a provider or comparator failure.
-      if (active()) fail(wrapper, state, error, project)
+      if (active()) fail(wrapper, state, error, project, retrySelection)
       return
     }
     if (!active()) return
@@ -99,8 +99,14 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
     if (project) build(wrapper, state)
   }
 
-  /** @param {HTMLElement} wrapper @param {any} state @param {unknown} error @param {boolean} [project] */
-  function fail(wrapper, state, error, project = true) {
+  /** @param {HTMLElement} wrapper @param {any} state @param {unknown} error @param {boolean} [project] @param {string[]} [retrySelection] */
+  function fail(wrapper, state, error, project = true, retrySelection) {
+    if (retrySelection) {
+      // Retain live results, but retry the ballot the user actually submitted.
+      state.selected = new Set(retrySelection)
+      state.selectionPending = true
+      state.submitting = false
+    }
     state.error = true
     invokeObserver(config.onError, [error])
     if (project) build(wrapper, state)
@@ -478,21 +484,18 @@ export function createPollRenderer(classPrefix, locale, config = {}) {
     try {
       voteRequest = config.dataSource.vote({
         pollId: state.data.pollId,
-        optionIds: selected,
+        optionIds: [...selected],
         revision,
         signal: controller.signal,
       })
     } catch (error) {
-      if (ownsVote()) {
-        state.submitting = false
-        fail(wrapper, state, error)
-      }
+      if (ownsVote()) fail(wrapper, state, error, true, selected)
       return
     }
 
     void Promise.resolve(voteRequest).then(
-      result => finishRequest(wrapper, state, ownsVote, 'vote', () => accept(wrapper, state, result, 'vote', false)),
-      error => finishRequest(wrapper, state, ownsVote, 'vote', () => fail(wrapper, state, error, false)),
+      result => finishRequest(wrapper, state, ownsVote, 'vote', () => accept(wrapper, state, result, 'vote', false, selected)),
+      error => finishRequest(wrapper, state, ownsVote, 'vote', () => fail(wrapper, state, error, false, selected)),
     )
   }
 
